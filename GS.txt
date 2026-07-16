@@ -1,0 +1,106 @@
+function doGet(e) {
+  var ss         = SpreadsheetApp.getActiveSpreadsheet();
+  var sheetName  = e.parameter.sheet || "Deal Price";
+  var sheet      = ss.getSheetByName(sheetName);
+
+  if (!sheet) {
+    return ContentService
+      .createTextOutput(JSON.stringify({error: "Sheet not found: " + sheetName}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var data    = sheet.getDataRange().getValues();
+  var headers = data[0];
+  var rows    = [];
+  for (var i = 1; i < data.length; i++) {
+    var row = {};
+    for (var j = 0; j < headers.length; j++) {
+      row[headers[j]] = data[i][j];
+    }
+    rows.push(row);
+  }
+  return ContentService
+    .createTextOutput(JSON.stringify(rows))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+
+// --- NEW POST FUNCTION TO RECEIVE LOGS ---
+function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    
+    if (data.action === "log_order") {
+      var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Logs"); // Check your sheet name!
+      var timestamp = new Date();
+      
+      // 1. Fetch current header strings dynamically from Row 1
+      var lastCol = sheet.getLastColumn();
+      var headers = sheet.getRange(1, 1, 1, lastCol > 0 ? lastCol : 1).getValues()[0];
+      
+      // 2. Map header names (trimmed and lowercase) to their 0-based array index positions
+      var headerMap = {};
+      for (var j = 0; j < headers.length; j++) {
+        var headerStr = headers[j].toString().trim().toLowerCase();
+        headerMap[headerStr] = j;
+      }
+      
+      // 3. Process every deal loop inside the payload array
+      for (var i = 0; i < data.deals.length; i++) {
+        var deal = data.deals[i];
+        
+        // Build a fresh blank row array fitting the exact current dimensions of your sheet headers
+        var rowData = new Array(headers.length).fill("");
+        
+        // Internal helper to drop inputs into rowData by header string lookup safely
+        function fillCell(headerName, value) {
+          var targetIndex = headerMap[headerName.trim().toLowerCase()];
+          if (targetIndex !== undefined) {
+            rowData[targetIndex] = value;
+          }
+        }
+        
+        // 4. Map all Python payload items dynamically based on exact header names!
+        fillCell("Timestamp", timestamp);
+        fillCell("User", data.user);
+        fillCell("Instance ID", data.instance_id);
+        fillCell("GLID", data.glid);
+        fillCell("Receipt Date", data.receipt_date);
+        fillCell("Deal #", deal.deal_num);
+        fillCell("Receipt Type", deal.receipt_type);
+        fillCell("Category", deal.category);
+        fillCell("Service", deal.service);
+        fillCell("Tenure", deal.tenure);
+        fillCell("Payment", deal.payment_type);
+        fillCell("TDS", deal.tds);
+        fillCell("Last Deal", deal.ldp);
+        fillCell("MRP", deal.mrp);
+        fillCell("Final MAP", deal.map);
+        fillCell("Cashback", deal.cashback);
+        fillCell("Engine Notes", deal.note);
+        fillCell("Act. IM Star+", data.active_sl);
+        fillCell("Act. Pref", data.active_pref);
+        fillCell("Category Name", deal.cat_name);
+        fillCell("Category Value", deal.cat_value);
+        fillCell("Cat/Dist", deal.cat_dist);
+        fillCell("Package", deal.package);
+        fillCell("Last Deal Tenure", deal.last_deal_tenure);
+        fillCell("Proforma Adj", deal.proforma_adj);
+        fillCell("Remarks 1", deal.remarks1);
+        fillCell("Remarks 2", deal.remarks2);
+        fillCell("Remarks 3", deal.remarks3);
+        fillCell("Adj Svc 2", deal.adj_svc_2);
+        fillCell("Adj Svc 3", deal.adj_svc_3);
+        
+        // 5. Append this perfectly aligned row layout to the spreadsheet
+        sheet.appendRow(rowData);
+      }
+      
+      return ContentService.createTextOutput(JSON.stringify({"status": "success"}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch (error) {
+    return ContentService.createTextOutput(JSON.stringify({"status": "error", "message": error.toString()}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
