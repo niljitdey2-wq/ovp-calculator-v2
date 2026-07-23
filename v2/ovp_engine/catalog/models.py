@@ -51,6 +51,7 @@ class RateCardEntry:
     remarks_1: str
     remarks_2: str
     remarks_3: str
+    cat_dist: Optional[str] = None  # part of the composite key alongside package_label -- blank = doesn't vary by Cat/Dist
 
 
 @dataclass(frozen=True)

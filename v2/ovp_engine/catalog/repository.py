@@ -84,6 +84,7 @@ class CatalogRepository:
                 remarks_1=clean_str(row.get("remarks_1")),
                 remarks_2=clean_str(row.get("remarks_2")),
                 remarks_3=clean_str(row.get("remarks_3")),
+                cat_dist=_pkg_key(row.get("cat_dist")),
             )
             key = (entry.service_name, entry.tenure_label, entry.month_id)
             self._rate_card_index.setdefault(key, []).append(entry)
@@ -159,17 +160,34 @@ class CatalogRepository:
         return self._packages.get(entry.package_label)
 
     def find_rate_card_entry(
-        self, service_name: str, tenure_label: str, month_id: str, package_label: Optional[str] = None
+        self,
+        service_name: str,
+        tenure_label: str,
+        month_id: str,
+        package_label: Optional[str] = None,
+        cat_dist: Optional[str] = None,
     ) -> Optional[RateCardEntry]:
         """Replaces get_sheet_row. Exact month_id match -- Rate Card already has one explicit row
         per month, so the old ColumnMap.update_dynamic_keys chronological-fallback subsystem has
         no equivalent here; it's structurally obsolete, not reimplemented.
-        package_label is preferred when given, else falls back to the first service+tenure+month
-        match ignoring package -- mirrors get_sheet_row's exact_match/fallback_match semantics."""
+        package_label and cat_dist are both optional discriminators on top of the (service, tenure,
+        month) index key -- when a row's cat_dist is set, it's a genuine composite-key dimension
+        (like package_label), not just a display label. Preference order: exact match on both ->
+        cat_dist alone -> package_label alone (existing behavior) -> first candidate. Rows that
+        never set cat_dist are completely unaffected, since cd is falsy for them."""
         candidates = self._rate_card_index.get((service_name, tenure_label, month_id), [])
         if not candidates:
             return None
         pkg = _pkg_key(package_label)
+        cd = _pkg_key(cat_dist)
+        if pkg and cd:
+            for c in candidates:
+                if c.package_label == pkg and c.cat_dist == cd:
+                    return c
+        if cd:
+            for c in candidates:
+                if c.cat_dist == cd:
+                    return c
         if pkg:
             for c in candidates:
                 if c.package_label == pkg:
@@ -209,6 +227,19 @@ class CatalogRepository:
 
     def list_tenures_for_service(self, service_name: str) -> list[str]:
         return sorted({key[1] for key in self._rate_card_index.keys() if key[0] == service_name})
+
+    def list_cat_dist_for_service_month(self, service_name: str, month_id: str) -> list[str]:
+        """Distinct non-blank Cat/Dist values on offer for this service in this deal month --
+        GUI dropdown support. Filtered by service + month (not tenure): a service that doesn't
+        differentiate by Cat/Dist has no entry with cat_dist set, so this returns []."""
+        values = set()
+        for (svc, _tenure, month), entries in self._rate_card_index.items():
+            if svc != service_name or month != month_id:
+                continue
+            for e in entries:
+                if e.cat_dist:
+                    values.add(e.cat_dist)
+        return sorted(values)
 
     def list_category_dump_names(self) -> list[str]:
         """All known business Category Names (Category Dump tab) -- GUI autocomplete support for

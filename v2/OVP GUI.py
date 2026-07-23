@@ -1429,10 +1429,11 @@ class ProductCard(ctk.CTkFrame):
 
 
 
-      # v2's Rate Card has no Cat/Dist column at all (confirmed: the old engine never used it for
-      # any pricing decision, only echoed it to the log payload) -- always empty, so this always
-      # falls through to the existing disabled/"—" empty-state branch below.
-      cat_dists = []
+      # Filtered by Product + Deal Month: Cat/Dist is a Rate Card composite-key dimension now,
+      # so options depend on what the sheet actually offers for this exact (service, month) pair.
+      cat_dists = self.app.ctx.catalog.list_cat_dist_for_service_month(
+          svc, self.app.ctx.deal_month
+      ) if self.app else []
 
 
 

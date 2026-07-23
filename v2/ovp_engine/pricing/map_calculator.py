@@ -39,9 +39,14 @@ def _resolve_package_label(catalog: CatalogRepository, deal: DealInput) -> Optio
 
 def resolve_rate_card_entry(catalog: CatalogRepository, deal: DealInput, deal_month: str) -> Optional[RateCardEntry]:
     """Replaces get_sheet_row's call-site contract: resolves the package preference (per-service,
-    via Services.requires_category_name) before delegating to CatalogRepository.find_rate_card_entry."""
+    via Services.requires_category_name) before delegating to CatalogRepository.find_rate_card_entry.
+    Every pricing path (get_price, compute_map, order.py, validation.py, the GUI) funnels through
+    this one function, so passing deal.cat_dist here is what makes Cat/Dist a real rate-card
+    discriminator everywhere at once."""
     package_label = _resolve_package_label(catalog, deal)
-    return catalog.find_rate_card_entry(deal.service, deal.tenure, deal_month, package_label=package_label)
+    return catalog.find_rate_card_entry(
+        deal.service, deal.tenure, deal_month, package_label=package_label, cat_dist=deal.cat_dist
+    )
 
 
 def get_price(catalog: CatalogRepository, deal: DealInput, deal_month: str) -> float:
