@@ -1,0 +1,5 @@
+.claude/
+__pycache__/
+*.pyc
+v2/build/
+v2/dist/
