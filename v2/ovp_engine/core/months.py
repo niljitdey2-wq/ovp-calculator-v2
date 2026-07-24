@@ -2,10 +2,10 @@
 fallback and every ad hoc `datetime.strptime(month, "%b'%y")` comparison in the old engine.
 """
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
 
-from .parsing import clean_str
+from .parsing import clean_str, coerce_date
 
 
 @dataclass(frozen=True)
@@ -13,14 +13,6 @@ class MonthInfo:
     month_id: str
     start_date: date
     sort_order: int
-
-
-def _coerce_date(val) -> date:
-    if isinstance(val, datetime):
-        return val.date()
-    if isinstance(val, date):
-        return val
-    return datetime.strptime(str(val).strip(), "%Y-%m-%d").date()
 
 
 class MonthIndex:
@@ -44,8 +36,10 @@ class MonthIndex:
                 continue
             try:
                 sort_order = int(sort_order_raw)
-                start_date = _coerce_date(row.get("month_start_date"))
             except (ValueError, TypeError):
+                continue
+            start_date = coerce_date(row.get("month_start_date"))
+            if start_date is None:
                 continue
             months.append(MonthInfo(month_id=month_id, start_date=start_date, sort_order=sort_order))
         return cls(months)

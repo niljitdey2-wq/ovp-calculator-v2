@@ -4,10 +4,10 @@ actually gates a pricing decision: today only 20_PERCENT/33_PERCENT are Y (MDC_R
 are N -- parsed but never gated in the old engine either, matching the settled decision that this
 gating was intended but never finished, deferred rather than dropped)."""
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
 
-from ..core.parsing import clean_str, parse_bool_flag
+from ..core.parsing import clean_str, coerce_date, parse_bool_flag
 from ..data.source import DataSource
 from ..data import tables
 
@@ -19,19 +19,6 @@ class Offer:
     consumed_by_pricing: bool
 
 
-def _coerce_date(val) -> Optional[date]:
-    if val is None:
-        return None
-    if isinstance(val, datetime):
-        return val.date()
-    if isinstance(val, date):
-        return val
-    try:
-        return datetime.strptime(str(val).strip(), "%Y-%m-%d").date()
-    except (ValueError, TypeError):
-        return None
-
-
 class OffersRepository:
     def __init__(self, source: DataSource):
         self._by_type: dict[str, list[Offer]] = {}
@@ -41,7 +28,7 @@ class OffersRepository:
                 continue
             offer = Offer(
                 offer_type=offer_type,
-                valid_till_date=_coerce_date(row.get("valid_till_date")),
+                valid_till_date=coerce_date(row.get("valid_till_date")),
                 consumed_by_pricing=parse_bool_flag(row.get("consumed_by_pricing")),
             )
             self._by_type.setdefault(offer_type, []).append(offer)
