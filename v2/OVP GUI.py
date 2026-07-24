@@ -41,6 +41,36 @@ DATA_SOURCE = AppsScriptDataSource(APPS_SCRIPT_URL)
 
 LOG_BASE_URL = APPS_SCRIPT_URL
 
+_MONTH_ABBRS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _resolve_default_deal_month(month_index=None, month_ids=None) -> str:
+    """Returns current month formatted as %b'%y (e.g. 'Jul'26') if present in month_index/month_ids,
+    otherwise falls back to matching start_date, or first month in list, or current month string."""
+    today = datetime.now()
+    cur_abbr = _MONTH_ABBRS[today.month - 1]
+    cur_yr = str(today.year)[-2:]
+    cur_str = f"{cur_abbr}'{cur_yr}"
+
+    if month_index is not None:
+        all_months = month_index.all_months_sorted()
+        for m in all_months:
+            if m.start_date and m.start_date.year == today.year and m.start_date.month == today.month:
+                return m.month_id
+        for m in all_months:
+            if m.month_id.strip().lower() == cur_str.lower():
+                return m.month_id
+        if all_months:
+            return all_months[0].month_id
+
+    if month_ids:
+        for m_id in month_ids:
+            if m_id.strip().lower() == cur_str.lower():
+                return m_id
+        return month_ids[0]
+
+    return cur_str
+
 
 def _lookup_credential_row_by_email(email):
     """Case-insensitive Credentials row lookup by email. Not part of ovp_engine's public auth
@@ -2142,9 +2172,10 @@ class App(ctk.CTk):
       try:
           month_index = MonthIndex.from_rows(DATA_SOURCE.get_rows(tables.MONTHS))
           month_ids = [m.month_id for m in month_index.all_months_sorted()]
+          default_month = _resolve_default_deal_month(month_index=month_index)
       except DataLoadError:
           month_ids = []
-      default_month = month_ids[0] if month_ids else "Jun'26"
+          default_month = _resolve_default_deal_month()
       self.deal_month_var = tk.StringVar(value=default_month)
 
 
@@ -2527,6 +2558,9 @@ class App(ctk.CTk):
       month_ids = [m.month_id for m in self.ctx.month_index.all_months_sorted()]
       if month_ids:
           self.deal_month_cb.configure(values=month_ids)
+          if self.deal_month_var.get() not in month_ids:
+              best_default = _resolve_default_deal_month(month_index=self.ctx.month_index)
+              self.deal_month_var.set(best_default)
 
    def _load_data(self):
        self.update()  # Paint the main blank UI first
